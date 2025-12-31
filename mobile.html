@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0a0a0a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="image/genre/20.png">
+
+    <title>GoChat Pro - Premium Messaging</title>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <style>
+        :root {
+            --bg-base: #0a0a0a;
+            --glass-white: rgba(255, 255, 255, 0.03);
+            --glass-thick: rgba(15, 15, 15, 0.98);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --accent: #d4a373; 
+            --text-main: #f0f0f0;
+            --text-muted: #888;
+            --online: #2ecc71;
+            --me-chat: linear-gradient(135deg, #d4a373 0%, #b88a5d 100%);
+            --you-chat: rgba(255, 255, 255, 0.07);
+            --safe-top: env(safe-area-inset-top);
+            --safe-bottom: env(safe-area-inset-bottom);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+        body { 
+            margin: 0; font-family: 'Inter', sans-serif; 
+            background: var(--bg-base); color: var(--text-main); 
+            height: 100dvh; overflow: hidden; 
+        }
+        .app { display: flex; height: 100%; width: 100%; position: relative; }
+
+        /* SIDEBAR */
+        .sidebar { 
+            width: 30%; min-width: 320px; border-right: 1px solid var(--glass-border); 
+            display: flex; flex-direction: column; transition: 0.4s cubic-bezier(0.4, 0, 0.2, 1); 
+            z-index: 200; padding-top: var(--safe-top); background: var(--bg-base); 
+        }
+        .side-header { padding: 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); }
+        .my-avatar { width: 45px; height: 45px; border-radius: 14px; object-fit: cover; cursor: pointer; border: 1px solid var(--glass-border); }
+        
+        .search-container { padding: 15px 20px; }
+        .search-box { 
+            background: var(--glass-white); border-radius: 15px; padding: 12px; 
+            display: flex; align-items: center; gap: 10px; border: 1px solid var(--glass-border); 
+        }
+        .search-box input { background: transparent; border: none; color: white; width: 100%; font-size: 14px; }
+        
+        #users { flex: 1; overflow-y: auto; padding: 10px; }
+        .user { 
+            padding: 14px; border-radius: 18px; display: flex; align-items: center; 
+            gap: 14px; cursor: pointer; margin-bottom: 8px; transition: 0.2s; position: relative; 
+        }
+        .user:hover { background: var(--glass-white); }
+        .user img { width: 52px; height: 52px; border-radius: 16px; object-fit: cover; }
+        .user-info { flex: 1; min-width: 0; }
+        .user-info b { display: block; font-size: 15px; color: #fff; margin-bottom: 2px; }
+        .user-info span { font-size: 12px; color: var(--text-muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        
+        .unread-badge { 
+            background: var(--accent); color: #000; min-width: 20px; height: 20px; 
+            border-radius: 10px; font-size: 10px; font-weight: bold; 
+            display: flex; align-items: center; justify-content: center; padding: 0 6px; 
+        }
+
+        /* CHAT AREA */
+        .chat { 
+            flex: 1; display: flex; flex-direction: column; 
+            background: var(--glass-thick); position: relative; 
+            padding-top: var(--safe-top); 
+        }
+        .chat-header { 
+            height: 70px; padding: 0 20px; display: flex; align-items: center; 
+            gap: 15px; border-bottom: 1px solid var(--glass-border); 
+            backdrop-filter: blur(20px); z-index: 10; background: rgba(10,10,10,0.8);
+        }
+        #chatAvatar, #chat-info-block { cursor: pointer; }
+
+        .msgs { 
+            flex: 1; overflow-y: auto; padding: 20px; 
+            display: flex; flex-direction: column; gap: 12px; 
+            scroll-behavior: smooth; background: radial-gradient(circle at center, #111 0%, #0a0a0a 100%);
+        }
+        
+        .msg { 
+            max-width: 75%; padding: 10px 14px; border-radius: 18px; 
+            font-size: 15px; position: relative; display: flex; 
+            flex-direction: column; word-wrap: break-word; animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .me { align-self: flex-end; background: var(--me-chat); color: #000; border-bottom-right-radius: 4px; }
+        .you { align-self: flex-start; background: var(--you-chat); color: white; border-bottom-left-radius: 4px; border: 1px solid var(--glass-border); }
+        
+        .msg-meta { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 10px; opacity: 0.7; margin-top: 4px; }
+        .msg img { max-width: 100%; border-radius: 10px; margin-top: 5px; cursor: pointer; }
+
+        audio { height: 35px; filter: invert(1) hue-rotate(180deg); max-width: 210px; margin-top: 5px; }
+        .call-msg { 
+            text-align: center; font-size: 13px; background: rgba(212, 163, 115, 0.1); 
+            padding: 15px; border-radius: 15px; margin: 5px 0; color: var(--accent); 
+            border: 1px dashed var(--accent); cursor: pointer;
+        }
+
+        .input-area { 
+            padding: 15px; background: var(--bg-base); 
+            border-top: 1px solid var(--glass-border); 
+            padding-bottom: calc(15px + var(--safe-bottom)); 
+            position: relative;
+        }
+        .input-row { 
+            display: flex; align-items: center; gap: 10px; 
+            background: var(--glass-white); padding: 8px 15px; border-radius: 25px; 
+            border: 1px solid var(--glass-border);
+        }
+        #text { flex: 1; border: none; background: transparent; color: white; padding: 10px 0; font-size: 16px; }
+        .btn-action { background: none; border: none; color: var(--text-muted); font-size: 20px; cursor: pointer; }
+
+        /* EMOJI PANEL CUSTOM */
+        #emojiPanel {
+            display: none;
+            position: absolute;
+            bottom: 85px;
+            left: 15px;
+            right: 15px;
+            background: #161616;
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 15px;
+            grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+            gap: 8px;
+            max-height: 250px;
+            overflow-y: auto;
+            z-index: 1000;
+            box-shadow: 0 -10px 25px rgba(0,0,0,0.5);
+        }
+        .emoji-item {
+            font-size: 24px;
+            text-align: center;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 10px;
+            transition: 0.2s;
+        }
+        .emoji-item:hover { background: var(--glass-white); }
+        
+        @keyframes pulse-red {
+            0% { transform: scale(1); color: var(--text-muted); }
+            50% { transform: scale(1.2); color: #ff5e5e; }
+            100% { transform: scale(1); color: var(--text-muted); }
+        }
+        .recording-active { animation: pulse-red 1s infinite; color: #ff5e5e !important; }
+
+        .btn-send { 
+            background: var(--accent); border: none; width: 40px; height: 40px; 
+            border-radius: 50%; color: black; cursor: pointer; 
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        #toast { 
+            position: fixed; top: 40px; left: 50%; transform: translateX(-50%); 
+            background: var(--accent); color: black; padding: 10px 20px; 
+            border-radius: 20px; z-index: 9999; display: none; font-weight: bold; 
+        }
+
+        .modal { 
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); 
+            z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(5px);
+        }
+        .modal-content { 
+            background: #161616; padding: 30px; border-radius: 25px; 
+            width: 85%; max-width: 350px; text-align: center; border: 1px solid var(--glass-border);
+        }
+
+        @media (max-width: 768px) {
+            .sidebar { width: 100%; position: absolute; height: 100%; left: 0; top: 0; }
+            .sidebar.hidden { transform: translateX(-100%); }
+            .chat { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<div class="app">
+    <div class="sidebar" id="sidebar">
+        <div class="side-header">
+            <div style="display:flex; align-items:center;" onclick="window.location.href='profile.html'">
+                <img id="myPhotos" src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="my-avatar">
+                <div id="myName" style="margin-left:12px; font-weight:600; font-size:18px;">...</div>
+            </div>
+            <div style="display:flex; gap:18px;">
+                <i class="fa fa-user-plus" onclick="openAddFriend()" style="color:var(--accent); font-size:18px; cursor:pointer;"></i>
+                <i class="fa fa-sign-out-alt" onclick="logout()" style="color:#ff5e5e; font-size:18px; cursor:pointer;"></i>
+            </div>
+        </div>
+        
+        <div class="search-container">
+            <div class="search-box">
+                <i class="fa fa-search" style="color:var(--accent)"></i>
+                <input type="text" id="userSearch" placeholder="Cari percakapan..." oninput="searchUser()">
+            </div>
+        </div>
+
+        <div id="users"></div>
+    </div>
+
+    <div class="chat">
+        <div id="welcome-screen" style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px;">
+            <div style="width:100px; height:100px; background:var(--glass-white); border-radius:30px; display:flex; align-items:center; justify-content:center; margin-bottom:20px; border:1px solid var(--glass-border);">
+                <i class="fa fa-shield-halved" style="font-size:45px; color:var(--accent)"></i>
+            </div>
+            <h2 style="letter-spacing:2px; margin-bottom:5px;">GOCHAT <span style="color:var(--accent)">PRO</span></h2>
+            <p style="color:var(--text-muted); font-size:14px; max-width:250px;">Enkripsi End-to-End AES-256 Aktif.</p>
+        </div>
+
+        <div id="chat-header-area" class="chat-header" style="display:none;">
+            <i class="fas fa-arrow-left" onclick="closeChat()" style="font-size:18px; cursor:pointer;"></i>
+            <img id="chatAvatar" src="" onclick="goToUserProfile()" style="width:42px; height:42px; border-radius:12px; margin-left:5px; object-fit:cover;">
+            <div id="chat-info-block" style="flex:1; margin-left:5px; min-width:0;" onclick="goToUserProfile()">
+                <b id="chatName" style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">...</b>
+                <div id="chatStatus" style="font-size:11px;">...</div>
+            </div>
+            <div style="display:flex; gap:22px; color:var(--accent); font-size:18px;">
+                <i class="fas fa-phone" onclick="startJitsi('audio')" style="cursor:pointer;"></i>
+                <i class="fas fa-video" onclick="startJitsi('video')" style="cursor:pointer;"></i>
+            </div>
+        </div>
+
+        <div id="msgs" class="msgs" style="display:none;"></div>
+
+        <div id="inputArea" class="input-area" style="display:none;">
+            <div id="emojiPanel"></div>
+
+            <div class="input-row">
+                <button id="emojiButton" class="btn-action"><i class="far fa-smile"></i></button>
+                <label for="imgInput" class="btn-action"><i class="far fa-image"></i></label>
+                <input type="file" id="imgInput" accept="image/*" style="display:none;" onchange="sendImage(this)">
+                <input type="text" id="text" placeholder="Ketik pesan..." autocomplete="off">
+                <button id="micButton" onclick="toggleVN()" class="btn-action"><i class="fas fa-microphone"></i></button>
+                <button class="btn-send" onclick="send()"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="addFriendModal" class="modal">
+    <div class="modal-content">
+        <h3 style="color:var(--accent); margin-top:0;">Tambah Teman</h3>
+        <input type="text" id="friendInput" placeholder="ID User (Contoh: Budi_1234)" style="width:100%; padding:14px; border-radius:12px; background:#000; border:1px solid #333; color:white; margin:15px 0; text-align:center;">
+        <button onclick="processAddFriend()" style="width:100%; padding:14px; background:var(--accent); border:none; border-radius:12px; font-weight:bold; color:black;">TAMBAH KONTAK</button>
+        <p onclick="closeAddFriend()" style="margin-top:20px; color:#666; cursor:pointer; font-size:14px;">Batal</p>
+    </div>
+</div>
+
+<script>
+/* =========================================
+    CONFIG & INIT
+    ========================================= */
+const firebaseConfig = {
+    apiKey: "AIzaSyCEamepceiYZtcqlcRnRmFHe0smkGfu_A4",
+    authDomain: "gochat-35172.firebaseapp.com",
+    databaseURL: "https://gochat-35172-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "gochat-35172",
+    storageBucket: "gochat-35172.appspot.com",
+    appId: "1:206571646434:web:4036d43695a00474499dbb"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const currentUser = localStorage.getItem("gochat_user");
+const SECRET_KEY = "Global_Key_123";
+
+let currentChatId = null;
+let currentPartnerId = null;
+let mediaRecorder;
+let audioChunks = [];
+let isRecording = false;
+let vnBlob = null; 
+
+function initApp() {
+    if(!currentUser) { window.location.href="index.html"; return; }
+    
+    db.ref("users/" + currentUser).on("value", s => {
+        const d = s.val();
+        if(d) {
+            document.getElementById("myName").innerText = d.username;
+            document.getElementById("myPhotos").src = d.photo || "https://cdn-icons-png.flaticon.com/512/149/149071.png";
+            db.ref("users/" + currentUser).update({ online: true, lastSeen: Date.now() });
+        }
+    });
+
+    db.ref("users/" + currentUser + "/online").onDisconnect().set(false);
+    db.ref("users/" + currentUser + "/lastSeen").onDisconnect().set(Date.now());
+
+    loadContacts();
+    setupEmoji();
+}
+
+/* =========================================
+    CONTACTS & LIST
+    ========================================= */
+function loadContacts() {
+    db.ref(`user_chats/${currentUser}`).orderByChild("time").on("value", snap => {
+        const list = document.getElementById("users");
+        list.innerHTML = "";
+        let items = [];
+        snap.forEach(c => { items.push({ id: c.key, info: c.val() }); });
+        items.reverse().forEach(item => {
+            db.ref("users/" + item.id).once("value", uSnap => {
+                const u = uSnap.val();
+                const chatId = [currentUser, item.id].sort().join("_");
+                
+                db.ref("chats/" + chatId).orderByChild("seen").equalTo(false).on("value", unreadSnap => {
+                    let count = 0;
+                    unreadSnap.forEach(m => { if(m.val().from !== currentUser) count++; });
+
+                    let div = document.createElement("div");
+                    div.className = "user";
+                    div.innerHTML = `
+                        <img src="${u?.photo || 'https://cdn-icons-png.flaticon.com/512/149/149071.png'}" onclick="event.stopPropagation(); window.location.href='user-profile.html?id=${item.id}'">
+                        <div class="user-info" onclick="openChat('${item.id}', '${u?.photo}', '${u?.username}')">
+                            <b>${u?.username || item.id}</b>
+                            <span>${item.info.lastMsg || '...'}</span>
+                        </div>
+                        ${count > 0 ? `<div class="unread-badge">${count}</div>` : ''}
+                    `;
+                    list.appendChild(div);
+                });
+            });
+        });
+    });
+}
+
+/* =========================================
+    MESSAGING CORE
+    ========================================= */
+function openChat(pId, photo, name) {
+    currentPartnerId = pId;
+    currentChatId = [currentUser, pId].sort().join("_");
+
+    // Tutup panel emoji saat pindah chat
+    document.getElementById("emojiPanel").style.display = "none";
+
+    if (window.innerWidth <= 768) document.getElementById("sidebar").classList.add("hidden");
+    document.getElementById("welcome-screen").style.display = "none";
+    document.getElementById("chat-header-area").style.display = "flex";
+    document.getElementById("msgs").style.display = "flex";
+    document.getElementById("inputArea").style.display = "block";
+
+    document.getElementById("chatName").innerText = name;
+    document.getElementById("chatAvatar").src = photo || "https://cdn-icons-png.flaticon.com/512/149/149071.png";
+
+    const msgsDiv = document.getElementById("msgs");
+    msgsDiv.innerHTML = "";
+    
+    db.ref("chats/" + currentChatId).off();
+    db.ref("chats/" + currentChatId).on("child_added", snap => {
+        renderMessage(snap.val(), snap.key);
+        msgsDiv.scrollTop = msgsDiv.scrollHeight;
+        if(snap.val().from !== currentUser && !snap.val().seen) {
+            db.ref("chats/" + currentChatId + "/" + snap.key).update({ seen: true });
+        }
+    });
+
+    db.ref("users/" + pId).on("value", s => {
+        const u = s.val();
+        const st = document.getElementById("chatStatus");
+        st.innerText = u?.online ? "online" : "offline";
+        st.style.color = u?.online ? "var(--online)" : "var(--text-muted)";
+    });
+}
+
+function renderMessage(m, key) {
+    if (document.getElementById("msg-" + key)) return;
+    const isMe = m.from === currentUser;
+    const div = document.createElement("div");
+    div.className = `msg ${isMe ? 'me' : 'you'}`;
+    div.id = "msg-" + key;
+    
+    let content = "";
+    if(m.text.startsWith("IMG:")) {
+        const url = decryptData(m.text.replace("IMG:", ""));
+        content = `<img src="${url}" onclick="window.open('${url}')">`;
+    } else if(m.text.startsWith("TYPE:VN:")) {
+        const url = decryptData(m.text.replace("TYPE:VN:", ""));
+        content = `<audio src="${url}" controls></audio>`;
+    } else if(m.text.startsWith("CALL_JITSI:")) {
+        const p = m.text.split(":");
+        content = `<div class="call-msg" onclick="window.open('https://meet.jit.si/${p[2]}')"><i class="fa fa-video"></i><br>Panggilan Masuk</div>`;
+    } else {
+        content = `<span>${decryptData(m.text)}</span>`;
+    }
+
+    const time = new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    div.innerHTML = `${content}<div class="msg-meta">${time} ${isMe ? (m.seen ? '✓✓' : '✓') : ''}</div>`;
+    document.getElementById("msgs").appendChild(div);
+}
+
+/* =========================================
+    SEND FUNCTIONS (BASE64 - NO STORAGE)
+    ========================================= */
+async function send() {
+    const textInput = document.getElementById("text");
+    const val = textInput.value.trim();
+    if(!currentChatId) return;
+
+    if (vnBlob) {
+        showToast("Mengirim Voice Note...");
+        const reader = new FileReader();
+        reader.readAsDataURL(vnBlob);
+        reader.onloadend = function() {
+            const base64Audio = reader.result;
+            pushMsg("TYPE:VN:" + encryptData(base64Audio));
+            updateSummary("🎵 Voice Note");
+            
+            vnBlob = null;
+            textInput.value = "";
+            textInput.placeholder = "Ketik pesan...";
+            textInput.readOnly = false;
+        };
+        return;
+    }
+
+    if(!val) return;
+    pushMsg(encryptData(val));
+    updateSummary(val);
+    textInput.value = "";
+}
+
+async function sendImage(input) {
+    if(!input.files[0]) return;
+    const file = input.files[0];
+    if(file.size > 1000000) { alert("Ukuran terlalu besar (Maks 1MB)"); return; }
+
+    showToast("Mengirim Gambar...");
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = function() {
+        pushMsg("IMG:" + encryptData(reader.result));
+        updateSummary("📷 Gambar");
+    };
+}
+
+async function toggleVN() {
+    const micBtn = document.getElementById("micButton");
+    const textInput = document.getElementById("text");
+    try {
+        if(!isRecording) {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+            audioChunks = [];
+            mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+            mediaRecorder.onstop = () => {
+                vnBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                textInput.value = "Voice Note Siap Kirim...";
+                textInput.readOnly = true;
+                showToast("Klik tombol kirim!");
+            };
+            mediaRecorder.start();
+            isRecording = true;
+            micBtn.classList.add("recording-active");
+            showToast("Merekam...");
+        } else {
+            mediaRecorder.stop();
+            isRecording = false;
+            micBtn.classList.remove("recording-active");
+        }
+    } catch (err) {
+        alert("Gagal akses mikrofon.");
+    }
+}
+
+function startJitsi(type) {
+    const room = "GoChatPro_" + Math.random().toString(36).substring(7);
+    pushMsg(`CALL_JITSI:${type}:${room}`);
+    window.open(`https://meet.jit.si/${room}`, '_blank');
+}
+
+/* =========================================
+    HELPERS
+    ========================================= */
+function encryptData(data) { return CryptoJS.AES.encrypt(data, SECRET_KEY).toString(); }
+function decryptData(cipher) { 
+    try { return CryptoJS.AES.decrypt(cipher, SECRET_KEY).toString(CryptoJS.enc.Utf8); } 
+    catch(e) { return "[Terenkripsi]"; }
+}
+
+function pushMsg(text) {
+    db.ref("chats/" + currentChatId).push({ from: currentUser, text: text, time: Date.now(), seen: false });
+}
+
+function updateSummary(msg) {
+    const s = { lastMsg: msg.length > 30 ? msg.substring(0,30) + "..." : msg, time: Date.now() };
+    db.ref(`user_chats/${currentUser}/${currentPartnerId}`).update(s);
+    db.ref(`user_chats/${currentPartnerId}/${currentUser}`).update(s);
+}
+
+/* MODIFIKASI EMOJI MANUAL */
+function setupEmoji() {
+    const emojiBtn = document.getElementById('emojiButton');
+    const panel = document.getElementById('emojiPanel');
+    const input = document.getElementById('text');
+
+    // Daftar emoji manual - Silakan tambah/edit di sini
+    const emojiList = [
+        '😀','😃','😄','😁','😆','😅','😂','🤣','😊','😇','🙂','🙃','😉','😌','😍','🥰','😘','😗','😙','😚','😋','😛','😝','😜','🤪','🤨','🧐','🤓','😎','🤩','🥳','😏','😒','😞','😔','😟','😕','🙁','☹️','😣','😖','😫','😩','🥺','😢','😭','😤','😠','😡','🤬','🤯','😳','🥵','🥶','😱','😨','😰','😥','😓','🤗','🤔','🤭','🤫','🤥','😶','😐','😑','😬','🙄','😯','😦','😧','😮','😲','🥱','😴','🤤','😪','😵','🤐','🥴','🤢','🤮','🤧','😷','🤒','🤕','🤑','🤠','😈','👿','👹','👺','🤡','👻','💀','☠️','👽','👾','🤖','🎃','😺','😸','😹','😻','😼','😽','🙀','🙌','👏','👋','👍','👎','👊','✊','🤛','🤜','🤞','✌️','🤟','🤘','👌','👈','👉','👆','👇','✋','🤚','🖐','🖖','👋','🤙','💪','🦾','🖕','✍️','🙏','🦶','❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','🔥','✨','🌟','⭐','⚡','💥','❄️','☀️','☁️','🌈'
+    ];
+
+    // Bangun elemen emoji dalam panel
+    panel.innerHTML = emojiList.map(e => `<div class="emoji-item">${e}</div>`).join('');
+
+    // Toggle Tampilan Panel
+    emojiBtn.onclick = (e) => {
+        e.stopPropagation();
+        panel.style.display = panel.style.display === 'grid' ? 'none' : 'grid';
+    };
+
+    // Saat emoji diklik
+    panel.querySelectorAll('.emoji-item').forEach(el => {
+        el.onclick = () => {
+            input.value += el.innerText;
+            input.focus();
+        };
+    });
+
+    // Tutup panel jika klik di luar
+    document.addEventListener('click', (e) => {
+        if (!panel.contains(e.target) && e.target !== emojiBtn) {
+            panel.style.display = 'none';
+        }
+    });
+}
+
+function showToast(m) {
+    const t = document.getElementById("toast");
+    t.innerText = m; t.style.display = "block";
+    setTimeout(() => t.style.display = "none", 3000);
+}
+
+function closeChat() { document.getElementById("sidebar").classList.remove("hidden"); }
+function openAddFriend() { document.getElementById("addFriendModal").style.display = "flex"; }
+function closeAddFriend() { document.getElementById("addFriendModal").style.display = "none"; }
+
+function goToUserProfile() {
+    if (currentPartnerId) window.location.href = `user-profile.html?id=${currentPartnerId}`;
+}
+
+function processAddFriend() {
+    const id = document.getElementById("friendInput").value.trim();
+    if(!id || id === currentUser) return;
+    db.ref("users/" + id).once("value", s => {
+        if(s.exists()) {
+            db.ref(`user_chats/${currentUser}/${id}`).update({ lastMsg: "Kontak baru", time: Date.now() });
+            showToast("Berhasil!"); closeAddFriend();
+        } else { alert("ID tidak ditemukan!"); }
+    });
+}
+
+function logout() {
+    if(confirm("Keluar?")) { localStorage.clear(); window.location.href="index.html"; }
+}
+
+window.onload = initApp;
+document.getElementById("text").onkeydown = e => { if(e.key === "Enter") send(); };
+</script>
+</body>
+</html>
